@@ -59,6 +59,5 @@ The entire layout is minimal, logical, and matches Nuvio's existing design; e.g.
 - Nuvio bug: the string used for `::join()` is ignored for country flags and instead, a comma is used.
 
 
-
 ---
-https://youtube.com/watch?v=VkCdgiSUO_8
+[![Video Title](https://img.youtube.com/vi/VkCdgiSUO_8/0.jpg)](https://www.youtube.com/watch?v=VkCdgiSUO_8)
