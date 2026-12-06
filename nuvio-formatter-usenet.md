@@ -2,7 +2,7 @@
 
 Here is my handmade (non-LLM) formatter specifically designed for Nuvio-native ("built-in") Usenet.
 
-![alt-text](https://myoctocat.com/assets/images/base-octocat.svg)
+![alt-text](nuvio-formatter-usenet-screen-1.webp)
 
 Enjoy! 🎈🦓 🍹
 
