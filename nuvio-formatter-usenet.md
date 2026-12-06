@@ -38,8 +38,8 @@ Providing your provider(s) and indexer(s) are configured, your "Built-in Usenet"
 
 Usenet has higher-fidelity files (remuxes, isos, etc.) vs. debrid.
 
-- Higher fidelity = greater immersion and joy.
-- Higher fidelity = larger file size/bitrate.
+- Higher fidelity = greater immersion and joy
+- Higher fidelity = larger file size/bitrate
 
 ...That's why file size and bitrate are priority/top items in the formatter.
 
