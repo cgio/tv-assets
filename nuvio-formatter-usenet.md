@@ -41,7 +41,7 @@ Usenet has higher-fidelity files (remuxes, isos, etc.) vs. debrid.
 Higher fidelity = greater immersion and joy.
 Higher fidelity = larger file size/bitrate.
 
-That's why this formatter shows fidelity (file size and bitrate) right away.
+...That's why file size and bitrate are priority/top items in the formatter.
 
 The entire layout is minimal, logical, and matches Nuvio's existing design; e.g., "S1 E1" vs. "S01E01", "BLU-RAY" vs. "Bluray", etc. 
 
