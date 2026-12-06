@@ -6,7 +6,6 @@ Here is my handmade (non-LLM) formatter specifically designed for Nuvio-native (
 
 Enjoy! 🎈🦓 🍹
 
-
 ### Install
 1. Nuvio -> Settings -> Integrations -> Connected Services -> Usenet -> Search Results -> Scroll all the way down and enable "Use Debrid Formatting"
 2. Nuvio -> Settings -> Integrations -> Connected Services -> Web Editor
@@ -14,8 +13,7 @@ Enjoy! 🎈🦓 🍹
 4. Paste the Name and Description templates (see below) -> Save Settings -> (green success text should appear)
 5. Navigate back to Home, Library, etc. -> load a show or movie to test the new formatter style
 
-Providing your provider(s) and indexer(s) are configured, your "Built-in Usenet" results will be formatted/styled accordingly.
-
+Providing everything is configured correctly, your "Built-in Usenet" results will be formatted/styled accordingly.
 
 ## Name Template
 ```
@@ -32,31 +30,26 @@ Providing your provider(s) and indexer(s) are configured, your "Built-in Usenet"
 {stream.languageEmojis::exists["💬 {stream.languageEmojis::title::replace('🇬🇧','🇺🇸')::join(' • ')}"||""]}
 ```
 
-
 ### Recommendations
-
-- If necessary, apply the setting to sort by file size.
-- Apply the setting to allow Usenet results to appear as they arrive vs. all at once: "Show results as each indexer answers"
-- On a 1 Gb fiber connection, TorBox's new NNTP never needed > 20 connections using a heavily debloated Fire Stick 4K Max (2nd Gen). Using this metric, set the # of connections per provider accordingly as 20 connections should sufficiently saturate the capabilities of common Android TV WiFi hardware. Therefore, 20 connections per 1 Gb is recommended unless the Android TV device's WiFi capabilities are better. Nuvio's Tune Connections feature confirmed 20 connections are ideal.
-
+- Apply sort by file size, if necessary
+- Apply "Show Results as Each Indexer Answers"
+- On 1 Gb residential fiber, 20 connections should saturate the downstream capabilities of common Android TV hardware
 
 ### Concept
-
 Usenet has more higher-fidelity files (remuxes, isos, etc.) than debrid.
 
 - Higher fidelity = greater immersion and joy
-- Higher fidelity = larger file size/bitrate
+- Higher fidelity = greater file size and bitrate
 
 ...That's why file size and bitrate are priority/top items in the formatter.
 
 The entire layout is minimal, logical, and matches Nuvio's existing design; e.g., "S1 E1" vs. "S01E01", "BLU-RAY" vs. "Bluray", etc. 
 
-
-### Notes:
-- Nuivio's formatter and native usenet are limited and in early, active development. Nuvio uses a light implementation of the AIOStream's formatter. 
+### Notes
+- Nuvio's formatter and native usenet are limited and in early, active development. Nuvio uses a light implementation of the AIOStream's formatter. 
 - Corrects "Bluray" to "BLU-RAY" and "Blu-ray Remux" to simply, "REMUX".
 - Corrects "dual" to "Dual" ("Multi" string handling is already correct in Nuvio's repo) and forces titlecase on release title.
-- Nuvio bug: the string used for `::join()` is ignored for country flags and instead, a comma is used.
+- Nuvio bug: the string used for `::join()` is ignored for country flags. Instead, a comma is used.
 
 
 ---
