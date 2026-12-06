@@ -2,6 +2,8 @@
 
 Here is my handmade (non-LLM) formatter specifically designed for Nuvio-native ("built-in") Usenet.
 
+![alt-text](https://myoctocat.com/assets/images/base-octocat.svg)
+
 Enjoy! 🎈🦓 🍹
 
 
@@ -50,7 +52,7 @@ The entire layout is minimal, logical, and matches Nuvio's existing design; e.g.
 - Nuivio's formatter and native usenet are limited and in early, active development. Nuvio uses a light implementation of the AIOStream's formatter. 
 - Corrects "Bluray" to "BLU-RAY" and "Blu-ray Remux" to simply, "REMUX".
 - Corrects "dual" to "Dual" ("Multi" string handling is already correct in Nuvio's repo) and forces titlecase on release title.
-- Nuvio bug: the string used for `::join()` is ignored for country flags and instead, a comma is used
+- Nuvio bug: the string used for `::join()` is ignored for country flags and instead, a comma is used.
 
 
 
