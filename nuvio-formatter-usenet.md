@@ -36,7 +36,7 @@ Providing your provider(s) and indexer(s) are configured, your "Built-in Usenet"
 
 ### Concept
 
-Usenet has higher-fidelity files (remuxes, isos, etc.) vs. debrid.
+Usenet has more higher-fidelity files (remuxes, isos, etc.) than debrid.
 
 - Higher fidelity = greater immersion and joy
 - Higher fidelity = larger file size/bitrate
