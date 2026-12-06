@@ -28,15 +28,16 @@ Providing everything is configured correctly, your "Built-in Usenet" results wil
 {stream.resolution::exists::or::stream.encode::exists::or::stream.visualTags::exists["🎞️ "||""]}{stream.resolution::=2160p["4K UHD"||""]}{stream.resolution::=1440p["QHD"||""]}{stream.resolution::=1080p["FHD"||""]}{stream.resolution::=720p["HD"||""]}{stream.resolution::=576p::or::stream.resolution::=480p["SD"||""]}{stream.resolution::=360p::or::stream.resolution::=240p::or::stream.resolution::=144p["LD"||""]}{stream.resolution::~unk["?"||""]}{stream.resolution::exists::and::stream.encode::exists[" • "||""]}{stream.encode::exists["{stream.encode}"||""]}{stream.resolution::exists::or::stream.encode::exists["{stream.visualTags::exists[' • '||'']}"||""]}{stream.visualTags::exists["{stream.visualTags::join(' • ')}"||""]}
 {stream.audioTags::exists::or::stream.audioChannels::exists["🔊 "||""]}{stream.audioTags::exists["{stream.audioTags::join(' • ')}"||""]}{stream.audioTags::exists::and::stream.audioChannels::exists[" • "||""]}{stream.audioChannels::exists["{stream.audioChannels::join(' • ')}"||""]}
 {stream.languageEmojis::exists["💬 {stream.languageEmojis::title::replace('🇬🇧','🇺🇸')::join(' • ')}"||""]}
+{stream.age::exists["🗓️ {stream.age}"||""]}
 ```
 
 ### Recommendations
 - Apply sort by file size, if necessary
 - Apply "Show Results as Each Indexer Answers"
-- On 1 Gb residential fiber, 20 connections should saturate the downstream capabilities of common Android TV hardware
+- On 1 Gb residential fiber, 20 connections (per provider) should saturate the downstream capabilities of common Android TV WiFi hardware
 
 ### Concept
-Usenet has more higher-fidelity files (remuxes, isos, etc.) than debrid.
+Usenet has more higher-fidelity files (remuxes, isos, etc.) than Debrid.
 
 - Higher fidelity = greater immersion and joy
 - Higher fidelity = greater file size and bitrate
@@ -46,11 +47,10 @@ Usenet has more higher-fidelity files (remuxes, isos, etc.) than debrid.
 The entire layout is minimal, logical, and matches Nuvio's existing design; e.g., "S1 E1" vs. "S01E01", "BLU-RAY" vs. "Bluray", etc. 
 
 ### Notes
-- Nuvio's formatter and native usenet are limited and in early, active development. Nuvio uses a light implementation of the AIOStream's formatter. 
+- Nuvio's formatter and native usenet are limited and in early, active development. Nuvio uses a light implementation of the AIOStreams formatter. 
 - Corrects "Bluray" to "BLU-RAY" and "Blu-ray Remux" to simply, "REMUX".
 - Corrects "dual" to "Dual" ("Multi" string handling is already correct in Nuvio's repo) and forces titlecase on release title.
-- Nuvio bug: the string used for `::join()` is ignored for country flags. Instead, a comma is used.
-
+- Nuvio bug: the string used in `::join()` is ignored for country flags. Instead, a comma is used.
 
 ---
 [![Video Title](https://img.youtube.com/vi/VkCdgiSUO_8/0.jpg)](https://www.youtube.com/watch?v=VkCdgiSUO_8)
