@@ -28,7 +28,7 @@ Providing everything is configured correctly, your "Built-in Usenet" results wil
 {stream.resolution::exists::or::stream.encode::exists::or::stream.visualTags::exists["🎞️ "||""]}{stream.resolution::=2160p["4K UHD"||""]}{stream.resolution::=1440p["QHD"||""]}{stream.resolution::=1080p["FHD"||""]}{stream.resolution::=720p["HD"||""]}{stream.resolution::=576p::or::stream.resolution::=480p["SD"||""]}{stream.resolution::=360p::or::stream.resolution::=240p::or::stream.resolution::=144p["LD"||""]}{stream.resolution::~unk["?"||""]}{stream.resolution::exists::and::stream.encode::exists[" • "||""]}{stream.encode::exists["{stream.encode}"||""]}{stream.resolution::exists::or::stream.encode::exists["{stream.visualTags::exists[' • '||'']}"||""]}{stream.visualTags::exists["{stream.visualTags::join(' • ')}"||""]}
 {stream.audioTags::exists::or::stream.audioChannels::exists["🔊 "||""]}{stream.audioTags::exists["{stream.audioTags::join(' • ')}"||""]}{stream.audioTags::exists::and::stream.audioChannels::exists[" • "||""]}{stream.audioChannels::exists["{stream.audioChannels::join(' • ')}"||""]}
 {stream.languageEmojis::exists["💬 {stream.languageEmojis::title::replace('🇬🇧','🇺🇸')::join(' • ')}"||""]}
-{stream.age::exists["🗓️ {stream.age}"||""]}
+{stream.age::exists["⌛️ {stream.age}"||""]}
 ```
 
 ### Recommendations
