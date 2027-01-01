@@ -1,0 +1,143 @@
+{
+  "defaults": {
+    "width": 1280,
+    "height": 720,
+    "fluent_style": "Color",
+    "bg_style": "solid",
+    "font": "https://cdn.jsdelivr.net/npm/@fontsource/archivo/files/archivo-latin-800-italic.woff2",
+    "font_weight": 800,
+    "font_style": "italic",
+    "text_color": "#FFFFFF",
+    "text_transform": "uppercase",
+    "letter_spacing": -3,
+    "text_opacity": 0.92,
+    "icon_shadow": true,
+    "icon_height_pct": 52,
+    "max_width_pct": 78,
+    "label_icon_height_pct": 30,
+    "label_font_size": 92,
+    "label_gap": 40
+  },
+  "palette": {
+    "dark_orange": "#7C2D12",
+    "dark_green":  "#14532D",
+    "dark_blue":   "#1E3A8A",
+    "dark_slate":  "#334155",
+    "dark_teal":   "#115E59",
+    "dark_purple": "#4C1D95",
+    "charcoal":    "#18181B",
+    "dark_red":    "#7F1D1D"
+  },
+  "icons": [
+    {
+      "output": "folder_orange",
+      "mode": "icon_only",
+      "source": "fluent:File folder",
+      "bg": "dark_orange",
+      "scale": 1.0,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "folder_orange_radial",
+      "mode": "icon_only",
+      "source": "fluent:File folder",
+      "bg": "dark_orange",
+      "bg_style": "radial",
+      "scale": 1.0,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "folder_green",
+      "mode": "icon_only",
+      "source": "fluent:File folder",
+      "bg": "dark_green",
+      "scale": 1.0,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "globe_blue",
+      "mode": "icon_only",
+      "source": "fluent:Globe showing Americas",
+      "bg": "dark_blue",
+      "scale": 1.0,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "shield_green",
+      "mode": "icon_only",
+      "source": "fluent:Shield",
+      "bg": "dark_green",
+      "scale": 1.0,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "keyboard_slate",
+      "mode": "icon_only",
+      "source": "fluent:Keyboard",
+      "bg": "dark_slate",
+      "scale": 1.08,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "controller_purple",
+      "mode": "icon_only",
+      "source": "fluent:Video game",
+      "bg": "dark_purple",
+      "scale": 1.05,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "gear_charcoal",
+      "mode": "icon_only",
+      "source": "fluent:Gear",
+      "bg": "charcoal",
+      "scale": 0.96,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "play_teal",
+      "mode": "icon_only",
+      "source": "fluent:Play button",
+      "bg": "dark_teal",
+      "scale": 0.96,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "video_red",
+      "mode": "icon_with_label",
+      "source": "local:icons/yt_mark.svg",
+      "label": "YouTube",
+      "bg": "dark_red",
+      "layout": "horizontal",
+      "label_icon_height_pct": 22,
+      "label_font_size": 94,
+      "gap": 34,
+      "scale": 1.0,
+      "offset_x": -4,
+      "offset_y": 0
+    },
+    {
+      "output": "video_blue",
+      "mode": "icon_with_label",
+      "source": "local:icons/yt_mark.svg",
+      "label": "YouTube",
+      "bg": "dark_blue",
+      "layout": "horizontal",
+      "label_icon_height_pct": 22,
+      "label_font_size": 94,
+      "gap": 34,
+      "scale": 1.0,
+      "offset_x": -4,
+      "offset_y": 0
+    }
+  ]
+}

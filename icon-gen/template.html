@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  __FONT_FACE__
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: __WIDTH__px;
+    height: __HEIGHT__px;
+    overflow: hidden;
+    background: __BG_COLOR__;
+  }
+
+  .canvas {
+    position: relative;
+    width: __WIDTH__px;
+    height: __HEIGHT__px;
+    background: __BG_COLOR__;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* Subtle center highlight fading to 100% solid edge before outer 22% */
+  .canvas.bg-radial::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      ellipse 62% 68% at 50% 48%,
+      rgba(255, 255, 255, 0.13) 0%,
+      rgba(255, 255, 255, 0.04) 48%,
+      rgba(255, 255, 255, 0.00) 78%
+    );
+    pointer-events: none;
+  }
+
+  /* Ultra-light dither masked to the radial highlight to prevent 8-bit TV banding */
+  .canvas.bg-radial::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+    opacity: 0.025;
+    mix-blend-mode: overlay;
+    -webkit-mask-image: radial-gradient(ellipse 62% 68% at 50% 48%, #000 0%, transparent 78%);
+    mask-image: radial-gradient(ellipse 62% 68% at 50% 48%, #000 0%, transparent 78%);
+    pointer-events: none;
+  }
+
+  .stage {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: __MAX_WIDTH_PCT__%;
+    max-height: 82%;
+    transform: translate(__OFFSET_X__px, __OFFSET_Y__px) scale(__SCALE__);
+    transform-origin: center center;
+  }
+
+  .stage.layout-horizontal {
+    flex-direction: row;
+    gap: __GAP__px;
+  }
+
+  .stage.layout-stacked {
+    flex-direction: column;
+    gap: __GAP__px;
+  }
+
+  .icon-img {
+    display: block;
+    height: __ICON_PX__px;
+    width: auto;
+    max-width: __MAX_ICON_W__px;
+    object-fit: contain;
+    image-rendering: -webkit-optimize-contrast;
+    __ICON_FILTER__
+  }
+
+  .brand-img {
+    display: block;
+    max-height: __ICON_PX__px;
+    max-width: __MAX_ICON_W__px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    __ICON_FILTER__
+  }
+
+  .card-title {
+    color: __TEXT_COLOR__;
+    font-family: 'CardFont', sans-serif;
+    font-weight: __FONT_WEIGHT__;
+    font-style: __FONT_STYLE__;
+    font-size: __FONT_SIZE__px;
+    line-height: 1;
+    letter-spacing: __LETTER_SPACING__px;
+    text-transform: __TEXT_TRANSFORM__;
+    opacity: __TEXT_OPACITY__;
+    white-space: nowrap;
+    text-shadow: 0px 10px 36px rgba(255, 255, 255, 0.45), 0px 0px 16px rgba(255, 255, 255, 0.22);
+    __EXTRA_TEXT_CSS__
+  }
+</style>
+</head>
+<body>
+  <div class="canvas bg-__BG_STYLE__">
+    <div class="stage layout-__LAYOUT__">
+      __CONTENT__
+    </div>
+  </div>
+</body>
+</html>

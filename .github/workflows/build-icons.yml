@@ -1,0 +1,78 @@
+name: Build Curated TV Icons
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "icon-gen/**"
+      - ".github/workflows/build-icons.yml"
+  workflow_dispatch:
+    inputs:
+      force_rebuild:
+        description: "Rebuild every icon even if unchanged"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (sparse)
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/workflows/build-icons.yml
+            icon-gen
+            icons/curated
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright pillow
+          playwright install chromium --with-deps
+
+      - name: Render 1280x720 banners
+        run: |
+          if [ "${{ inputs.force_rebuild }}" = "true" ]; then
+            python icon-gen/build.py --force
+          else
+            python icon-gen/build.py
+          fi
+
+      - name: Commit generated PNGs
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add icons/curated/
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No icon changes to commit."
+          else
+            git commit -m "chore(icons): rebuild curated 1280x720 banners [skip ci]"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish preview summary
+        run: |
+          {
+            echo "## Curated TV Icons Build"
+            echo ""
+            echo "Changed: **${{ steps.commit.outputs.changed }}**"
+            echo ""
+            echo "### Contact Sheet"
+            echo "![Preview Sheet](https://raw.githubusercontent.com/${{ github.repository }}/main/icons/curated/_preview_sheet.png)"
+            echo ""
+            echo "### Safe-Zone & Centering Guides"
+            echo "![Preview Guides](https://raw.githubusercontent.com/${{ github.repository }}/main/icons/curated/_preview_guides.png)"
+          } >> "$GITHUB_STEP_SUMMARY"
