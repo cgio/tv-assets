@@ -21,14 +21,14 @@
   },
   "palette": {
     "dark_orange": "#7C2D12",
-    "dark_green":  "#14532D",
-    "dark_blue":   "#1E3A8A",
-    "dark_slate":  "#334155",
-    "dark_teal":   "#115E59",
+    "dark_green": "#14532D",
+    "dark_blue": "#1E3A8A",
+    "dark_slate": "#334155",
+    "dark_teal": "#115E59",
     "dark_purple": "#4C1D95",
-    "charcoal":    "#18181B",
-    "dark_red":    "#7F1D1D",
-    "brand_dark":  "#12151C"
+    "charcoal": "#18181B",
+    "dark_red": "#7F1D1D",
+    "brand_dark": "#12151C"
   },
   "icons": [
     {
@@ -165,6 +165,17 @@
       "bg": "#1A162B",
       "max_width_pct": 54,
       "icon_height_pct": 48,
+      "scale": 1.0,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "twitch",
+      "mode": "brand_passthrough",
+      "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Twitch_Unextruded_Wordmark_Logo_White.svg",
+      "bg": "#3B1764",
+      "max_width_pct": 58,
+      "icon_height_pct": 42,
       "scale": 1.0,
       "offset_x": 0,
       "offset_y": 0
