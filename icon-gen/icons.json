@@ -22,14 +22,14 @@
   },
   "palette": {
     "dark_orange": "#7C2D12",
-    "dark_green":  "#14532D",
-    "dark_blue":   "#1E3A8A",
-    "dark_slate":  "#334155",
-    "dark_teal":   "#115E59",
+    "dark_green": "#14532D",
+    "dark_blue": "#1E3A8A",
+    "dark_slate": "#334155",
+    "dark_teal": "#115E59",
     "dark_purple": "#4C1D95",
-    "charcoal":    "#18181B",
-    "dark_red":    "#7F1D1D",
-    "brand_dark":  "#12151C"
+    "charcoal": "#18181B",
+    "dark_red": "#7F1D1D",
+    "brand_dark": "#12151C"
   },
   "icons": [
     {
@@ -176,11 +176,25 @@
     },
     {
       "output": "stremio",
-      "mode": "brand_passthrough",
-      "source": "dashboard:stremio",
+      "mode": "brand_lockup",
+      "source": "https://cdn.jsdelivr.net/gh/Stremio/stremio-brand/logos/SVG/stremio-logo-icon-only-fullcolor.svg",
+      "wordmark": "https://cdn.jsdelivr.net/gh/Stremio/stremio-brand/logos/SVG/stremio-logotype-white.svg",
       "bg": "#1A162B",
-      "max_width_pct": 54,
-      "icon_height_pct": 48,
+      "layout": "horizontal",
+      "icon_height_pct": 25,
+      "wordmark_height_pct": 16,
+      "gap": 34,
+      "scale": 1.0,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "nuvio",
+      "mode": "brand_passthrough",
+      "source": "https://raw.githubusercontent.com/NuvioMedia/NuvioTV/main/assets/nuviotv.png",
+      "bg": "#0F1219",
+      "max_width_pct": 64,
+      "icon_height_pct": 44,
       "scale": 1.0,
       "offset_x": 0,
       "offset_y": 0
