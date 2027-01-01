@@ -1,1 +1,4 @@
 apks/
+
+__pycache__/
+*.pyc

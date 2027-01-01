@@ -19,9 +19,6 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageDraw
-from playwright.sync_api import sync_playwright
-
 ROOT = Path(__file__).resolve().parent.parent
 GEN_DIR = ROOT / "icon-gen"
 ASSETS_DIR = GEN_DIR / "assets"
@@ -48,32 +45,61 @@ def fetch_url(url: str) -> bytes:
     return data
 
 
+def is_valid_image(data: bytes, mime: str) -> bool:
+    if mime == "image/svg+xml":
+        return b"<svg" in data[:1024].lower()
+    if mime == "image/png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    return len(data) > 0
+
+
 def fluent_url_candidates(name: str, style: str) -> list[tuple[str, str]]:
-    """Build primary + Default-skin-tone fallback URLs for microsoft/fluentui-emoji."""
+    """Build exact + sentence-case GitHub raw paths and Iconify SVG fallbacks."""
     style_norm = {"color": "Color", "3d": "3D", "flat": "Flat"}[style.lower()]
     ext = "png" if style_norm == "3D" else "svg"
     mime = "image/png" if ext == "png" else "image/svg+xml"
     snake = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
-    folder = urllib.parse.quote(name)
+    kebab = snake.replace("_", "-")
     fname = f"{snake}_{style_norm.lower()}.{ext}"
-    return [
-        (f"{FLUENT_BASE}/{folder}/{style_norm}/{fname}", mime),
-        (f"{FLUENT_BASE}/{folder}/Default/{style_norm}/{fname}", mime),
-    ]
+
+    folder_names = list(dict.fromkeys([name.strip(), name.strip().capitalize()]))
+    candidates: list[tuple[str, str]] = []
+    for raw_folder in folder_names:
+        folder = urllib.parse.quote(raw_folder)
+        candidates.append((f"{FLUENT_BASE}/{folder}/{style_norm}/{fname}", mime))
+        candidates.append((f"{FLUENT_BASE}/{folder}/Default/{style_norm}/{fname}", mime))
+
+    if style_norm == "Color":
+        candidates.append((f"https://api.iconify.design/fluent-emoji/{kebab}.svg", "image/svg+xml"))
+    elif style_norm == "Flat":
+        candidates.append((f"https://api.iconify.design/fluent-emoji-flat/{kebab}.svg", "image/svg+xml"))
+
+    return candidates
 
 
 def resolve_source(source: str, default_fluent_style: str) -> tuple[bytes, str]:
-    """Return (raw_bytes, mime_type) for fluent:, local:, or https:// sources."""
+    """Return (raw_bytes, mime_type) for fluent:, iconify:, local:, or https:// sources."""
     if source.startswith(("fluent:", "fluent-color:", "fluent-3d:", "fluent-flat:")):
         prefix, name = source.split(":", 1)
         style = default_fluent_style if prefix == "fluent" else prefix.split("-", 1)[1]
         last_err = None
-        for url, mime in fluent_url_candidates(name.strip(), style):
+        for url, mime in fluent_url_candidates(name, style):
             try:
-                return fetch_url(url), mime
+                data = fetch_url(url)
+                if not is_valid_image(data, mime):
+                    raise ValueError(f"Invalid {mime} payload from {url}")
+                return data, mime
             except Exception as err:
                 last_err = err
         raise RuntimeError(f"Failed to fetch Fluent emoji '{name}' ({style}): {last_err}")
+
+    if source.startswith("iconify:"):
+        slug = source.split(":", 1)[1].strip().lstrip("/")
+        url = f"https://api.iconify.design/{slug}.svg"
+        data = fetch_url(url)
+        if not is_valid_image(data, "image/svg+xml"):
+            raise RuntimeError(f"Iconify icon not found: {slug}")
+        return data, "image/svg+xml"
 
     if source.startswith("local:"):
         rel = source.split(":", 1)[1].lstrip("/")
@@ -86,7 +112,7 @@ def resolve_source(source: str, default_fluent_style: str) -> tuple[bytes, str]:
     if source.startswith(("https://", "http://")):
         data = fetch_url(source)
         mime, _ = mimetypes.guess_type(urllib.parse.urlparse(source).path)
-        if not mime and data.lstrip().startswith(b"<svg"):
+        if not mime and b"<svg" in data[:1024].lower():
             mime = "image/svg+xml"
         return data, (mime or "image/png")
 
@@ -111,9 +137,7 @@ def resolve_font(font_spec: str) -> tuple[bytes, str]:
 
 
 def resolve_color(color_value: str, palette: dict[str, str]) -> str:
-    if color_value in palette:
-        return palette[color_value]
-    return color_value
+    return palette.get(color_value, color_value)
 
 
 def to_data_uri(data: bytes, mime: str) -> str:
@@ -214,6 +238,8 @@ def build_html(template: str, entry: dict, defaults: dict, palette: dict,
 
 def generate_contact_sheets(outputs: list[str]) -> None:
     """Create _preview_sheet.png and _preview_guides.png for rapid browser inspection."""
+    from PIL import Image, ImageDraw
+
     if not outputs:
         return
 
@@ -241,11 +267,9 @@ def generate_contact_sheets(outputs: list[str]) -> None:
                 thumb = im.convert("RGB").resize((tile_w, tile_h), Image.Resampling.LANCZOS)
             sheet.paste(thumb, (x, y))
 
-            # Subtle card border
             draw.rectangle([x, y, x + tile_w - 1, y + tile_h - 1], outline=(60, 64, 72), width=1)
 
             if guides:
-                # 55% height / 78% width safe-zone box + center crosshair
                 sz_w = int(tile_w * 0.78)
                 sz_h = int(tile_h * 0.55)
                 sx0 = x + (tile_w - sz_w) // 2
@@ -264,6 +288,7 @@ def generate_contact_sheets(outputs: list[str]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--force", action="store_true", help="Rebuild all icons ignoring manifest hashes")
+    parser.add_argument("--check-sources", action="store_true", help="Verify all icon and font sources without rendering")
     args = parser.parse_args()
 
     config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
@@ -272,11 +297,26 @@ def main() -> int:
     palette = config.get("palette", {})
     entries = config.get("icons", [])
 
+    font_cache: dict[str, tuple[bytes, str]] = {}
+
+    if args.check_sources:
+        for entry in entries:
+            data, mime = resolve_source(entry["source"], defaults.get("fluent_style", "Color"))
+            print(f"[ok] {entry['output']:22} <- {entry['source']} ({mime}, {len(data)} bytes)")
+            if entry.get("mode") == "icon_with_label":
+                font_spec = entry.get("font", defaults["font"])
+                if font_spec not in font_cache:
+                    font_cache[font_spec] = resolve_font(font_spec)
+                    print(f"[ok] font                   <- {font_spec} ({len(font_cache[font_spec][0])} bytes)")
+        return 0
+
+    from PIL import Image
+    from playwright.sync_api import sync_playwright
+
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     old_manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8")) if MANIFEST_PATH.exists() else {}
     new_manifest: dict[str, str] = {}
 
-    font_cache: dict[str, tuple[bytes, str]] = {}
     to_render: list[tuple[str, str, int, int, str]] = []
     all_outputs: list[str] = []
 
@@ -315,7 +355,6 @@ def main() -> int:
                 raw_path = OUT_DIR / f".{name}.tmp.png"
                 final_path = OUT_DIR / f"{name}.png"
                 page.screenshot(path=str(raw_path), type="png", omit_background=False)
-                # Strip alpha channel -> guaranteed 100% opaque 24-bit RGB PNG
                 with Image.open(raw_path) as im:
                     im.convert("RGB").save(final_path, format="PNG", optimize=True)
                 raw_path.unlink(missing_ok=True)
