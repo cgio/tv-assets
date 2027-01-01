@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
 Cloud-first 1280x720 Android TV banner generator for cgio/tv-assets.
-Renders icons via headless Chromium (Playwright), auto-centers painted ink bounds,
-strips alpha to 24-bit opaque RGB, caches per-icon hashes, and builds contact sheets.
+Supports icon_only, icon_with_label, brand_passthrough, and brand_lockup modes.
 """
 
 import argparse
@@ -28,49 +27,53 @@ OUT_DIR = ROOT / "icons" / "curated"
 MANIFEST_PATH = OUT_DIR / ".build-manifest.json"
 CACHE_DIR = Path(os.environ.get("ICON_GEN_CACHE", "/tmp/icon-gen-cache"))
 
-RENDER_VERSION = "2"
+RENDER_VERSION = "3"
 FLUENT_BASE = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets"
 USER_AGENT = "cgio-tv-assets-builder/1.0 (+https://github.com/cgio/tv-assets)"
+DEFAULT_TEXT_SHADOW = "0px 10px 36px rgba(255, 255, 255, 0.45), 0px 0px 16px rgba(255, 255, 255, 0.22)"
 
 AUTO_CENTER_JS = """
 ([axisX, axisY]) => {
-  const img = document.querySelector('.stage img');
-  if (!img || !img.complete || img.naturalWidth === 0) return null;
+  const imgs = Array.from(document.querySelectorAll('.stage img'));
+  const results = [];
+  for (const img of imgs) {
+    if (!img.complete || img.naturalWidth === 0) continue;
+    const boxW = img.offsetWidth;
+    const boxH = img.offsetHeight;
+    if (boxW < 1 || boxH < 1) continue;
 
-  const boxW = img.offsetWidth;
-  const boxH = img.offsetHeight;
-  if (boxW < 1 || boxH < 1) return null;
+    const nw = img.naturalWidth || boxW;
+    const nh = img.naturalHeight || boxH;
+    const fit = Math.min(boxW / nw, boxH / nh);
+    const rw = Math.max(1, Math.round(nw * fit));
+    const rh = Math.max(1, Math.round(nh * fit));
 
-  const nw = img.naturalWidth || boxW;
-  const nh = img.naturalHeight || boxH;
-  const fit = Math.min(boxW / nw, boxH / nh);
-  const rw = Math.max(1, Math.round(nw * fit));
-  const rh = Math.max(1, Math.round(nh * fit));
+    const canvas = document.createElement('canvas');
+    canvas.width = rw;
+    canvas.height = rh;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, rw, rh);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = rw;
-  canvas.height = rh;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(img, 0, 0, rw, rh);
-
-  const data = ctx.getImageData(0, 0, rw, rh).data;
-  let minX = rw, minY = rh, maxX = -1, maxY = -1;
-  for (let y = 0; y < rh; y++) {
-    for (let x = 0; x < rw; x++) {
-      if (data[(y * rw + x) * 4 + 3] > 8) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
+    const data = ctx.getImageData(0, 0, rw, rh).data;
+    let minX = rw, minY = rh, maxX = -1, maxY = -1;
+    for (let y = 0; y < rh; y++) {
+      for (let x = 0; x < rw; x++) {
+        if (data[(y * rw + x) * 4 + 3] > 8) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
       }
     }
-  }
-  if (maxX < minX || maxY < minY) return null;
+    if (maxX < minX || maxY < minY) continue;
 
-  const dx = axisX ? ((rw / 2) - ((minX + maxX + 1) / 2)) : 0;
-  const dy = axisY ? ((rh / 2) - ((minY + maxY + 1) / 2)) : 0;
-  img.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`;
-  return { dx: Number(dx.toFixed(1)), dy: Number(dy.toFixed(1)) };
+    const dx = axisX ? ((rw / 2) - ((minX + maxX + 1) / 2)) : 0;
+    const dy = axisY ? ((rh / 2) - ((minY + maxY + 1) / 2)) : 0;
+    img.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`;
+    results.push({ dx: Number(dx.toFixed(1)), dy: Number(dy.toFixed(1)) });
+  }
+  return results;
 }
 """
 
@@ -121,7 +124,6 @@ def fluent_url_candidates(name: str, style: str) -> list[tuple[str, str]]:
 
 
 def resolve_source(source: str, default_fluent_style: str) -> tuple[bytes, str]:
-    """Return (raw_bytes, mime_type) for fluent:, dashboard:, iconify:, local:, or https://."""
     if source.startswith(("fluent:", "fluent-color:", "fluent-3d:", "fluent-flat:")):
         prefix, name = source.split(":", 1)
         style = default_fluent_style if prefix == "fluent" else prefix.split("-", 1)[1]
@@ -201,8 +203,16 @@ def to_data_uri(data: bytes, mime: str) -> str:
     return f"data:{mime};base64,{b64}"
 
 
+def format_css_length(val) -> str:
+    if isinstance(val, (int, float)):
+        return f"{val}px"
+    return str(val)
+
+
 def build_html(template: str, entry: dict, defaults: dict, palette: dict,
-               src_bytes: bytes, src_mime: str, font_bytes: bytes | None, font_fmt: str | None) -> str:
+               src_bytes: bytes, src_mime: str,
+               wordmark_bytes: bytes | None, wordmark_mime: str | None,
+               font_bytes: bytes | None, font_fmt: str | None) -> str:
     width = int(entry.get("width", defaults.get("width", 1280)))
     height = int(entry.get("height", defaults.get("height", 720)))
     mode = entry.get("mode", "icon_only")
@@ -216,10 +226,14 @@ def build_html(template: str, entry: dict, defaults: dict, palette: dict,
 
     if mode == "icon_with_label":
         icon_pct = float(entry.get("label_icon_height_pct", defaults.get("label_icon_height_pct", 30)))
+    elif mode == "brand_lockup":
+        icon_pct = float(entry.get("icon_height_pct", 26))
     else:
         icon_pct = float(entry.get("icon_height_pct", defaults.get("icon_height_pct", 52)))
 
+    wordmark_pct = float(entry.get("wordmark_height_pct", 21))
     icon_px = round(height * (icon_pct / 100.0))
+    wordmark_px = round(height * (wordmark_pct / 100.0))
     max_icon_w = round(width * (max_width_pct / 100.0))
     gap = int(entry.get("gap", defaults.get("label_gap", 40)))
 
@@ -251,10 +265,26 @@ def build_html(template: str, entry: dict, defaults: dict, palette: dict,
             f'<img class="icon-img" src="{src_uri}" alt="" />'
             f'<span class="card-title">{label}</span>'
         )
+    elif mode == "brand_lockup":
+        if not (wordmark_bytes and wordmark_mime):
+            raise ValueError(f"brand_lockup entry '{entry['output']}' requires a 'wordmark' source")
+        wm_uri = to_data_uri(wordmark_bytes, wordmark_mime)
+        content = (
+            f'<img class="icon-img" src="{src_uri}" alt="" />'
+            f'<img class="wordmark-img" src="{wm_uri}" alt="" />'
+        )
     elif mode == "brand_passthrough":
         content = f'<img class="brand-img" src="{src_uri}" alt="" />'
     else:
         content = f'<img class="icon-img" src="{src_uri}" alt="" />'
+
+    ts_opt = entry.get("text_shadow", defaults.get("text_shadow", True))
+    if ts_opt is False or ts_opt == "none":
+        text_shadow_css = "none"
+    elif ts_opt is True:
+        text_shadow_css = DEFAULT_TEXT_SHADOW
+    else:
+        text_shadow_css = str(ts_opt)
 
     extra_text_css = ""
     if entry.get("mix_blend_mode"):
@@ -273,15 +303,17 @@ def build_html(template: str, entry: dict, defaults: dict, palette: dict,
         "__LAYOUT__": layout,
         "__GAP__": str(gap),
         "__ICON_PX__": str(icon_px),
+        "__WORDMARK_PX__": str(wordmark_px),
         "__MAX_ICON_W__": str(max_icon_w),
         "__ICON_FILTER__": icon_filter_css,
         "__TEXT_COLOR__": entry.get("text_color", defaults.get("text_color", "#FFFFFF")),
         "__FONT_WEIGHT__": str(entry.get("font_weight", defaults.get("font_weight", 800))),
         "__FONT_STYLE__": str(entry.get("font_style", defaults.get("font_style", "italic"))),
         "__FONT_SIZE__": str(entry.get("label_font_size", defaults.get("label_font_size", 92))),
-        "__LETTER_SPACING__": str(entry.get("letter_spacing", defaults.get("letter_spacing", -3))),
+        "__LETTER_SPACING__": format_css_length(entry.get("letter_spacing", defaults.get("letter_spacing", -3))),
         "__TEXT_TRANSFORM__": str(entry.get("text_transform", defaults.get("text_transform", "uppercase"))),
         "__TEXT_OPACITY__": str(entry.get("text_opacity", defaults.get("text_opacity", 0.92))),
+        "__TEXT_SHADOW__": text_shadow_css,
         "__EXTRA_TEXT_CSS__": extra_text_css,
         "__CONTENT__": content,
     }
@@ -358,6 +390,9 @@ def main() -> int:
         for entry in entries:
             data, mime = resolve_source(entry["source"], defaults.get("fluent_style", "Color"))
             print(f"[ok] {entry['output']:22} <- {entry['source']} ({mime}, {len(data)} bytes)")
+            if entry.get("mode") == "brand_lockup":
+                wdata, wmime = resolve_source(entry["wordmark"], defaults.get("fluent_style", "Color"))
+                print(f"[ok] {entry['output'] + ' (wordmark)':22} <- {entry['wordmark']} ({wmime}, {len(wdata)} bytes)")
             if entry.get("mode") == "icon_with_label":
                 font_spec = entry.get("font", defaults["font"])
                 if font_spec not in font_cache:
@@ -383,6 +418,9 @@ def main() -> int:
         all_outputs.append(name)
 
         src_bytes, src_mime = resolve_source(entry["source"], defaults.get("fluent_style", "Color"))
+        wordmark_bytes, wordmark_mime = None, None
+        if mode == "brand_lockup":
+            wordmark_bytes, wordmark_mime = resolve_source(entry["wordmark"], defaults.get("fluent_style", "Color"))
 
         font_bytes, font_fmt = None, None
         if mode == "icon_with_label":
@@ -391,7 +429,10 @@ def main() -> int:
                 font_cache[font_spec] = resolve_font(font_spec)
             font_bytes, font_fmt = font_cache[font_spec]
 
-        html_doc = build_html(template, entry, defaults, palette, src_bytes, src_mime, font_bytes, font_fmt)
+        html_doc = build_html(
+            template, entry, defaults, palette,
+            src_bytes, src_mime, wordmark_bytes, wordmark_mime, font_bytes, font_fmt,
+        )
         hash_input = f"v={RENDER_VERSION}|ac={auto_center}|{html_doc}"
         digest = hashlib.sha256(hash_input.encode("utf-8")).hexdigest()
         new_manifest[name] = digest
@@ -414,11 +455,12 @@ def main() -> int:
                 page.evaluate("() => document.fonts.ready")
                 shift_note = ""
                 if auto_center:
-                    axis_x = not (mode == "icon_with_label" and layout == "horizontal")
-                    axis_y = not (mode == "icon_with_label" and layout == "stacked")
-                    shift = page.evaluate(AUTO_CENTER_JS, [axis_x, axis_y])
-                    if shift:
-                        shift_note = f" [auto-center dx={shift['dx']}, dy={shift['dy']}]"
+                    multi = mode in ("icon_with_label", "brand_lockup")
+                    axis_x = not (multi and layout == "horizontal")
+                    axis_y = not (multi and layout == "stacked")
+                    shifts = page.evaluate(AUTO_CENTER_JS, [axis_x, axis_y])
+                    if shifts:
+                        shift_note = f" [auto-center {shifts}]"
                 raw_path = OUT_DIR / f".{name}.tmp.png"
                 final_path = OUT_DIR / f"{name}.png"
                 page.screenshot(path=str(raw_path), type="png", omit_background=False)
