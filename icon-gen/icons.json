@@ -4,6 +4,7 @@
     "height": 720,
     "fluent_style": "Color",
     "bg_style": "solid",
+    "auto_center": true,
     "font": "https://cdn.jsdelivr.net/npm/@fontsource/archivo/files/archivo-latin-800-italic.woff2",
     "font_weight": 800,
     "font_style": "italic",
@@ -26,7 +27,8 @@
     "dark_teal":   "#115E59",
     "dark_purple": "#4C1D95",
     "charcoal":    "#18181B",
-    "dark_red":    "#7F1D1D"
+    "dark_red":    "#7F1D1D",
+    "brand_dark":  "#12151C"
   },
   "icons": [
     {
@@ -80,7 +82,7 @@
       "mode": "icon_only",
       "source": "fluent:Keyboard",
       "bg": "dark_slate",
-      "scale": 1.08,
+      "scale": 1.12,
       "offset_x": 0,
       "offset_y": 0
     },
@@ -89,7 +91,7 @@
       "mode": "icon_only",
       "source": "fluent:Video game",
       "bg": "dark_purple",
-      "scale": 1.05,
+      "scale": 1.12,
       "offset_x": 0,
       "offset_y": 0
     },
@@ -113,30 +115,58 @@
     },
     {
       "output": "video_red",
-      "mode": "icon_with_label",
-      "source": "local:icons/yt_mark.svg",
-      "label": "YouTube",
+      "mode": "brand_passthrough",
+      "source": "https://commons.wikimedia.org/wiki/Special:FilePath/YouTube_2024_(White).svg",
       "bg": "dark_red",
-      "layout": "horizontal",
-      "label_icon_height_pct": 22,
-      "label_font_size": 94,
-      "gap": 34,
+      "max_width_pct": 62,
+      "icon_height_pct": 44,
       "scale": 1.0,
-      "offset_x": -4,
+      "offset_x": 0,
       "offset_y": 0
     },
     {
       "output": "video_blue",
-      "mode": "icon_with_label",
-      "source": "local:icons/yt_mark.svg",
-      "label": "YouTube",
+      "mode": "brand_passthrough",
+      "source": "https://commons.wikimedia.org/wiki/Special:FilePath/YouTube_2024_(white_text).svg",
       "bg": "dark_blue",
-      "layout": "horizontal",
-      "label_icon_height_pct": 22,
-      "label_font_size": 94,
-      "gap": 34,
+      "max_width_pct": 62,
+      "icon_height_pct": 44,
       "scale": 1.0,
-      "offset_x": -4,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "tailscale",
+      "mode": "brand_passthrough",
+      "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Tailscale-Logo-Black.svg",
+      "bg": "brand_dark",
+      "invert": true,
+      "max_width_pct": 62,
+      "icon_height_pct": 44,
+      "scale": 1.0,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "aiostreams",
+      "mode": "brand_passthrough",
+      "source": "https://raw.githubusercontent.com/Viren070/AIOStreams/main/branding/SVG/Logo%20White.svg",
+      "bg": "brand_dark",
+      "max_width_pct": 64,
+      "icon_height_pct": 48,
+      "scale": 1.0,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "stremio",
+      "mode": "brand_passthrough",
+      "source": "dashboard:stremio",
+      "bg": "#1A162B",
+      "max_width_pct": 54,
+      "icon_height_pct": 48,
+      "scale": 1.0,
+      "offset_x": 0,
       "offset_y": 0
     }
   ]

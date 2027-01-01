@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Cloud-first 1280x720 Android TV banner generator for cgio/tv-assets.
-Renders icons via headless Chromium (Playwright), strips alpha to 24-bit opaque RGB,
-caches per-icon build hashes, and generates visual contact sheets.
+Renders icons via headless Chromium (Playwright), auto-centers painted ink bounds,
+strips alpha to 24-bit opaque RGB, caches per-icon hashes, and builds contact sheets.
 """
 
 import argparse
@@ -28,7 +28,51 @@ OUT_DIR = ROOT / "icons" / "curated"
 MANIFEST_PATH = OUT_DIR / ".build-manifest.json"
 CACHE_DIR = Path(os.environ.get("ICON_GEN_CACHE", "/tmp/icon-gen-cache"))
 
+RENDER_VERSION = "2"
 FLUENT_BASE = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets"
+USER_AGENT = "cgio-tv-assets-builder/1.0 (+https://github.com/cgio/tv-assets)"
+
+AUTO_CENTER_JS = """
+([axisX, axisY]) => {
+  const img = document.querySelector('.stage img');
+  if (!img || !img.complete || img.naturalWidth === 0) return null;
+
+  const boxW = img.offsetWidth;
+  const boxH = img.offsetHeight;
+  if (boxW < 1 || boxH < 1) return null;
+
+  const nw = img.naturalWidth || boxW;
+  const nh = img.naturalHeight || boxH;
+  const fit = Math.min(boxW / nw, boxH / nh);
+  const rw = Math.max(1, Math.round(nw * fit));
+  const rh = Math.max(1, Math.round(nh * fit));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = rw;
+  canvas.height = rh;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, rw, rh);
+
+  const data = ctx.getImageData(0, 0, rw, rh).data;
+  let minX = rw, minY = rh, maxX = -1, maxY = -1;
+  for (let y = 0; y < rh; y++) {
+    for (let x = 0; x < rw; x++) {
+      if (data[(y * rw + x) * 4 + 3] > 8) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < minX || maxY < minY) return null;
+
+  const dx = axisX ? ((rw / 2) - ((minX + maxX + 1) / 2)) : 0;
+  const dy = axisY ? ((rh / 2) - ((minY + maxY + 1) / 2)) : 0;
+  img.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`;
+  return { dx: Number(dx.toFixed(1)), dy: Number(dy.toFixed(1)) };
+}
+"""
 
 
 def fetch_url(url: str) -> bytes:
@@ -38,7 +82,7 @@ def fetch_url(url: str) -> bytes:
     if cache_file.exists():
         return cache_file.read_bytes()
 
-    req = urllib.request.Request(url, headers={"User-Agent": "cgio-tv-assets-builder/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=30) as resp:
         data = resp.read()
     cache_file.write_bytes(data)
@@ -47,14 +91,13 @@ def fetch_url(url: str) -> bytes:
 
 def is_valid_image(data: bytes, mime: str) -> bool:
     if mime == "image/svg+xml":
-        return b"<svg" in data[:1024].lower()
+        return b"<svg" in data[:2048].lower()
     if mime == "image/png":
         return data.startswith(b"\x89PNG\r\n\x1a\n")
     return len(data) > 0
 
 
 def fluent_url_candidates(name: str, style: str) -> list[tuple[str, str]]:
-    """Build exact + sentence-case GitHub raw paths and Iconify SVG fallbacks."""
     style_norm = {"color": "Color", "3d": "3D", "flat": "Flat"}[style.lower()]
     ext = "png" if style_norm == "3D" else "svg"
     mime = "image/png" if ext == "png" else "image/svg+xml"
@@ -78,7 +121,7 @@ def fluent_url_candidates(name: str, style: str) -> list[tuple[str, str]]:
 
 
 def resolve_source(source: str, default_fluent_style: str) -> tuple[bytes, str]:
-    """Return (raw_bytes, mime_type) for fluent:, iconify:, local:, or https:// sources."""
+    """Return (raw_bytes, mime_type) for fluent:, dashboard:, iconify:, local:, or https://."""
     if source.startswith(("fluent:", "fluent-color:", "fluent-3d:", "fluent-flat:")):
         prefix, name = source.split(":", 1)
         style = default_fluent_style if prefix == "fluent" else prefix.split("-", 1)[1]
@@ -92,6 +135,18 @@ def resolve_source(source: str, default_fluent_style: str) -> tuple[bytes, str]:
             except Exception as err:
                 last_err = err
         raise RuntimeError(f"Failed to fetch Fluent emoji '{name}' ({style}): {last_err}")
+
+    if source.startswith("dashboard:"):
+        slug = source.split(":", 1)[1].strip().lstrip("/")
+        for ext, mime in (("svg", "image/svg+xml"), ("png", "image/png")):
+            url = f"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/{ext}/{slug}.{ext}"
+            try:
+                data = fetch_url(url)
+                if is_valid_image(data, mime):
+                    return data, mime
+            except Exception:
+                pass
+        raise RuntimeError(f"Dashboard icon not found: {slug}")
 
     if source.startswith("iconify:"):
         slug = source.split(":", 1)[1].strip().lstrip("/")
@@ -112,15 +167,16 @@ def resolve_source(source: str, default_fluent_style: str) -> tuple[bytes, str]:
     if source.startswith(("https://", "http://")):
         data = fetch_url(source)
         mime, _ = mimetypes.guess_type(urllib.parse.urlparse(source).path)
-        if not mime and b"<svg" in data[:1024].lower():
+        if b"<svg" in data[:2048].lower():
             mime = "image/svg+xml"
+        elif data.startswith(b"\x89PNG\r\n\x1a\n"):
+            mime = "image/png"
         return data, (mime or "image/png")
 
     raise ValueError(f"Unsupported source URI: {source}")
 
 
 def resolve_font(font_spec: str) -> tuple[bytes, str]:
-    """Return (font_bytes, css_format) for local: or https:// font files."""
     if font_spec.startswith("local:"):
         rel = font_spec.split(":", 1)[1].lstrip("/")
         path = ASSETS_DIR / rel
@@ -237,7 +293,6 @@ def build_html(template: str, entry: dict, defaults: dict, palette: dict,
 
 
 def generate_contact_sheets(outputs: list[str]) -> None:
-    """Create _preview_sheet.png and _preview_guides.png for rapid browser inspection."""
     from PIL import Image, ImageDraw
 
     if not outputs:
@@ -317,30 +372,35 @@ def main() -> int:
     old_manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8")) if MANIFEST_PATH.exists() else {}
     new_manifest: dict[str, str] = {}
 
-    to_render: list[tuple[str, str, int, int, str]] = []
+    to_render: list[tuple[str, str, int, int, bool, str, str]] = []
     all_outputs: list[str] = []
 
     for entry in entries:
         name = entry["output"]
+        mode = entry.get("mode", "icon_only")
+        layout = entry.get("layout", "horizontal")
+        auto_center = bool(entry.get("auto_center", defaults.get("auto_center", True)))
         all_outputs.append(name)
+
         src_bytes, src_mime = resolve_source(entry["source"], defaults.get("fluent_style", "Color"))
 
         font_bytes, font_fmt = None, None
-        if entry.get("mode") == "icon_with_label":
+        if mode == "icon_with_label":
             font_spec = entry.get("font", defaults["font"])
             if font_spec not in font_cache:
                 font_cache[font_spec] = resolve_font(font_spec)
             font_bytes, font_fmt = font_cache[font_spec]
 
         html_doc = build_html(template, entry, defaults, palette, src_bytes, src_mime, font_bytes, font_fmt)
-        digest = hashlib.sha256(html_doc.encode("utf-8")).hexdigest()
+        hash_input = f"v={RENDER_VERSION}|ac={auto_center}|{html_doc}"
+        digest = hashlib.sha256(hash_input.encode("utf-8")).hexdigest()
         new_manifest[name] = digest
 
         out_path = OUT_DIR / f"{name}.png"
         if args.force or old_manifest.get(name) != digest or not out_path.exists():
             w = int(entry.get("width", defaults.get("width", 1280)))
             h = int(entry.get("height", defaults.get("height", 720)))
-            to_render.append((name, html_doc, w, h, digest))
+            to_render.append((name, html_doc, w, h, auto_center, mode, layout))
         else:
             print(f"[skip] {name}.png (unchanged)")
 
@@ -348,17 +408,24 @@ def main() -> int:
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page(device_scale_factor=1)
-            for name, html_doc, w, h, _ in to_render:
+            for name, html_doc, w, h, auto_center, mode, layout in to_render:
                 page.set_viewport_size({"width": w, "height": h})
                 page.set_content(html_doc, wait_until="load")
                 page.evaluate("() => document.fonts.ready")
+                shift_note = ""
+                if auto_center:
+                    axis_x = not (mode == "icon_with_label" and layout == "horizontal")
+                    axis_y = not (mode == "icon_with_label" and layout == "stacked")
+                    shift = page.evaluate(AUTO_CENTER_JS, [axis_x, axis_y])
+                    if shift:
+                        shift_note = f" [auto-center dx={shift['dx']}, dy={shift['dy']}]"
                 raw_path = OUT_DIR / f".{name}.tmp.png"
                 final_path = OUT_DIR / f"{name}.png"
                 page.screenshot(path=str(raw_path), type="png", omit_background=False)
                 with Image.open(raw_path) as im:
                     im.convert("RGB").save(final_path, format="PNG", optimize=True)
                 raw_path.unlink(missing_ok=True)
-                print(f"[built] {name}.png ({final_path.stat().st_size // 1024} KB)")
+                print(f"[built] {name}.png ({final_path.stat().st_size // 1024} KB){shift_note}")
             browser.close()
 
     MANIFEST_PATH.write_text(json.dumps(new_manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
