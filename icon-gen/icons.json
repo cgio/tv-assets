@@ -13,8 +13,8 @@
     "letter_spacing": -3,
     "text_opacity": 0.92,
     "text_shadow": true,
-    "icon_height_pct": 46,
-    "max_width_pct": 34,
+    "icon_height_pct": 36,
+    "max_width_pct": 28,
     "max_height_pct": 52,
     "label_icon_height_pct": 14,
     "label_font_size": 106,
@@ -22,14 +22,14 @@
   },
   "palette": {
     "dark_orange": "#7C2D12",
-    "dark_green":  "#14532D",
-    "dark_blue":   "#1E3A8A",
-    "dark_slate":  "#334155",
-    "dark_teal":   "#115E59",
+    "dark_green": "#14532D",
+    "dark_blue": "#1E3A8A",
+    "dark_slate": "#334155",
+    "dark_teal": "#115E59",
     "dark_purple": "#4C1D95",
-    "charcoal":    "#18181B",
-    "dark_red":    "#7F1D1D",
-    "brand_dark":  "#12151C"
+    "charcoal": "#18181B",
+    "dark_red": "#7F1D1D",
+    "brand_dark": "#12151C"
   },
   "icons": [
     {
@@ -213,6 +213,18 @@
       "icon_shadow": false,
       "max_width_pct": 58,
       "icon_height_pct": 26,
+      "scale": 1.0,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "tivimate",
+      "mode": "brand_passthrough",
+      "source": "local:brands/tivimate.png",
+      "bg": "#0A1B2E",
+      "icon_shadow": false,
+      "max_width_pct": 58,
+      "icon_height_pct": 24,
       "scale": 1.0,
       "offset_x": 0,
       "offset_y": 0
