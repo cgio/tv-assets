@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Cloud-first 1280x720 Android TV banner generator for cgio/tv-assets.
-Supports icon_only, icon_with_label, brand_passthrough, and brand_lockup modes.
+Supports tight ink-bound auto-trimming, optical width clamping, and flat opaque RGB output.
 """
 
 import argparse
@@ -27,38 +27,38 @@ OUT_DIR = ROOT / "icons" / "curated"
 MANIFEST_PATH = OUT_DIR / ".build-manifest.json"
 CACHE_DIR = Path(os.environ.get("ICON_GEN_CACHE", "/tmp/icon-gen-cache"))
 
-RENDER_VERSION = "3"
+RENDER_VERSION = "4"
 FLUENT_BASE = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets"
 USER_AGENT = "cgio-tv-assets-builder/1.0 (+https://github.com/cgio/tv-assets)"
 DEFAULT_TEXT_SHADOW = "0px 10px 36px rgba(255, 255, 255, 0.45), 0px 0px 16px rgba(255, 255, 255, 0.22)"
 
-AUTO_CENTER_JS = """
-([axisX, axisY]) => {
+AUTO_FIT_JS = """
+({ mode, maxStageW, maxStageH, iconPx, wordmarkPx, scale, offsetX, offsetY }) => {
   const imgs = Array.from(document.querySelectorAll('.stage img'));
-  const results = [];
+  const report = [];
+
   for (const img of imgs) {
     if (!img.complete || img.naturalWidth === 0) continue;
-    const boxW = img.offsetWidth;
-    const boxH = img.offsetHeight;
-    if (boxW < 1 || boxH < 1) continue;
+    const nw = img.naturalWidth;
+    const nh = img.naturalHeight;
+    if (nw < 1 || nh < 1) continue;
 
-    const nw = img.naturalWidth || boxW;
-    const nh = img.naturalHeight || boxH;
-    const fit = Math.min(boxW / nw, boxH / nh);
-    const rw = Math.max(1, Math.round(nw * fit));
-    const rh = Math.max(1, Math.round(nh * fit));
+    // Sample painted ink bounds at up to 512px max dimension
+    const sampleScale = Math.min(1, 512 / Math.max(nw, nh));
+    const cw = Math.max(2, Math.round(nw * sampleScale));
+    const ch = Math.max(2, Math.round(nh * sampleScale));
 
     const canvas = document.createElement('canvas');
-    canvas.width = rw;
-    canvas.height = rh;
+    canvas.width = cw;
+    canvas.height = ch;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0, rw, rh);
+    ctx.drawImage(img, 0, 0, cw, ch);
 
-    const data = ctx.getImageData(0, 0, rw, rh).data;
-    let minX = rw, minY = rh, maxX = -1, maxY = -1;
-    for (let y = 0; y < rh; y++) {
-      for (let x = 0; x < rw; x++) {
-        if (data[(y * rw + x) * 4 + 3] > 8) {
+    const data = ctx.getImageData(0, 0, cw, ch).data;
+    let minX = cw, minY = ch, maxX = -1, maxY = -1;
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        if (data[(y * cw + x) * 4 + 3] > 8) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
@@ -68,12 +68,64 @@ AUTO_CENTER_JS = """
     }
     if (maxX < minX || maxY < minY) continue;
 
-    const dx = axisX ? ((rw / 2) - ((minX + maxX + 1) / 2)) : 0;
-    const dy = axisY ? ((rh / 2) - ((minY + maxY + 1) / 2)) : 0;
-    img.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`;
-    results.push({ dx: Number(dx.toFixed(1)), dy: Number(dy.toFixed(1)) });
+    const fx0 = minX / cw;
+    const fx1 = (maxX + 1) / cw;
+    const fy0 = minY / ch;
+    const fy1 = (maxY + 1) / ch;
+    const inkFracW = Math.max(0.02, fx1 - fx0);
+    const inkFracH = Math.max(0.02, fy1 - fy0);
+    const inkAR = (inkFracW * nw) / (inkFracH * nh);
+
+    let targetInkH;
+    if (img.classList.contains('wordmark-img')) {
+      targetInkH = wordmarkPx;
+    } else if (mode === 'icon_only' || mode === 'brand_passthrough') {
+      // Fit painted ink tightly into maxStageW x iconPx
+      targetInkH = Math.min(iconPx, maxStageW / inkAR);
+    } else {
+      targetInkH = iconPx;
+    }
+
+    const newH = targetInkH / inkFracH;
+    const newW = newH * (nw / nh);
+
+    img.style.width = `${newW.toFixed(2)}px`;
+    img.style.height = `${newH.toFixed(2)}px`;
+    img.style.maxWidth = 'none';
+    img.style.maxHeight = 'none';
+    img.style.objectFit = 'fill';
+    img.style.marginLeft = `${(-fx0 * newW).toFixed(2)}px`;
+    img.style.marginRight = `${(-(1 - fx1) * newW).toFixed(2)}px`;
+    img.style.marginTop = `${(-fy0 * newH).toFixed(2)}px`;
+    img.style.marginBottom = `${(-(1 - fy1) * newH).toFixed(2)}px`;
+
+    report.push({
+      inkW: Math.round(newW * inkFracW),
+      inkH: Math.round(newH * inkFracH)
+    });
   }
-  return results;
+
+  // Clamp multi-element lockups (brand_lockup / icon_with_label) to maxStageW x maxStageH
+  const stage = document.querySelector('.stage');
+  if (stage) {
+    stage.style.maxWidth = 'none';
+    stage.style.maxHeight = 'none';
+    stage.style.transform = 'none';
+    const rect = stage.getBoundingClientRect();
+    let clamp = 1.0;
+    if (mode === 'brand_lockup' || mode === 'icon_with_label') {
+      if (rect.width > maxStageW) clamp = Math.min(clamp, maxStageW / rect.width);
+      if (rect.height > maxStageH) clamp = Math.min(clamp, maxStageH / rect.height);
+    }
+    const finalScale = scale * clamp;
+    stage.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${finalScale.toFixed(4)})`;
+    return {
+      parts: report,
+      stageW: Math.round(rect.width * finalScale),
+      stageH: Math.round(rect.height * finalScale)
+    };
+  }
+  return { parts: report };
 }
 """
 
@@ -212,7 +264,7 @@ def format_css_length(val) -> str:
 def build_html(template: str, entry: dict, defaults: dict, palette: dict,
                src_bytes: bytes, src_mime: str,
                wordmark_bytes: bytes | None, wordmark_mime: str | None,
-               font_bytes: bytes | None, font_fmt: str | None) -> str:
+               font_bytes: bytes | None, font_fmt: str | None) -> tuple[str, dict]:
     width = int(entry.get("width", defaults.get("width", 1280)))
     height = int(entry.get("height", defaults.get("height", 720)))
     mode = entry.get("mode", "icon_only")
@@ -222,29 +274,32 @@ def build_html(template: str, entry: dict, defaults: dict, palette: dict,
     scale = float(entry.get("scale", 1.0))
     offset_x = int(entry.get("offset_x", 0))
     offset_y = int(entry.get("offset_y", 0))
-    max_width_pct = float(entry.get("max_width_pct", defaults.get("max_width_pct", 78)))
+    max_width_pct = float(entry.get("max_width_pct", defaults.get("max_width_pct", 58)))
+    max_height_pct = float(entry.get("max_height_pct", defaults.get("max_height_pct", 55)))
 
     if mode == "icon_with_label":
-        icon_pct = float(entry.get("label_icon_height_pct", defaults.get("label_icon_height_pct", 30)))
+        icon_pct = float(entry.get("label_icon_height_pct", defaults.get("label_icon_height_pct", 15)))
     elif mode == "brand_lockup":
-        icon_pct = float(entry.get("icon_height_pct", 26))
+        icon_pct = float(entry.get("icon_height_pct", 22))
     else:
-        icon_pct = float(entry.get("icon_height_pct", defaults.get("icon_height_pct", 52)))
+        icon_pct = float(entry.get("icon_height_pct", defaults.get("icon_height_pct", 46)))
 
-    wordmark_pct = float(entry.get("wordmark_height_pct", 21))
+    wordmark_pct = float(entry.get("wordmark_height_pct", 15))
     icon_px = round(height * (icon_pct / 100.0))
     wordmark_px = round(height * (wordmark_pct / 100.0))
     max_icon_w = round(width * (max_width_pct / 100.0))
-    gap = int(entry.get("gap", defaults.get("label_gap", 40)))
+    max_stage_h = round(height * (max_height_pct / 100.0))
+    gap = int(entry.get("gap", defaults.get("label_gap", 34)))
 
-    use_shadow = entry.get("icon_shadow", defaults.get("icon_shadow", True))
+    # Apply color transforms BEFORE drop-shadow so invert(1) never turns a dark shadow white
     filters = []
-    if use_shadow:
-        filters.append("drop-shadow(0px 14px 26px rgba(0, 0, 0, 0.42))")
-    if entry.get("brightness"):
-        filters.append(f"brightness({entry['brightness']})")
     if entry.get("invert"):
         filters.append("invert(1)")
+    if entry.get("brightness"):
+        filters.append(f"brightness({entry['brightness']})")
+    use_shadow = entry.get("icon_shadow", defaults.get("icon_shadow", mode == "icon_only"))
+    if use_shadow:
+        filters.append("drop-shadow(0px 10px 18px rgba(0, 0, 0, 0.36))")
     icon_filter_css = f"filter: {' '.join(filters)};" if filters else ""
 
     src_uri = to_data_uri(src_bytes, src_mime)
@@ -321,7 +376,18 @@ def build_html(template: str, entry: dict, defaults: dict, palette: dict,
     rendered = template
     for token, val in replacements.items():
         rendered = rendered.replace(token, val)
-    return rendered
+
+    fit_params = {
+        "mode": mode,
+        "maxStageW": max_icon_w,
+        "maxStageH": max_stage_h,
+        "iconPx": icon_px,
+        "wordmarkPx": wordmark_px,
+        "scale": scale,
+        "offsetX": offset_x,
+        "offsetY": offset_y,
+    }
+    return rendered, fit_params
 
 
 def generate_contact_sheets(outputs: list[str]) -> None:
@@ -357,8 +423,9 @@ def generate_contact_sheets(outputs: list[str]) -> None:
             draw.rectangle([x, y, x + tile_w - 1, y + tile_h - 1], outline=(60, 64, 72), width=1)
 
             if guides:
-                sz_w = int(tile_w * 0.78)
-                sz_h = int(tile_h * 0.55)
+                # 58% width / 50% height optical envelope + center crosshair
+                sz_w = int(tile_w * 0.58)
+                sz_h = int(tile_h * 0.50)
                 sx0 = x + (tile_w - sz_w) // 2
                 sy0 = y + (tile_h - sz_h) // 2
                 draw.rectangle([sx0, sy0, sx0 + sz_w, sy0 + sz_h], outline=(0, 230, 255), width=1)
@@ -407,14 +474,13 @@ def main() -> int:
     old_manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8")) if MANIFEST_PATH.exists() else {}
     new_manifest: dict[str, str] = {}
 
-    to_render: list[tuple[str, str, int, int, bool, str, str]] = []
+    to_render: list[tuple[str, str, int, int, bool, dict]] = []
     all_outputs: list[str] = []
 
     for entry in entries:
         name = entry["output"]
         mode = entry.get("mode", "icon_only")
-        layout = entry.get("layout", "horizontal")
-        auto_center = bool(entry.get("auto_center", defaults.get("auto_center", True)))
+        auto_fit = bool(entry.get("auto_fit", defaults.get("auto_fit", True)))
         all_outputs.append(name)
 
         src_bytes, src_mime = resolve_source(entry["source"], defaults.get("fluent_style", "Color"))
@@ -429,11 +495,11 @@ def main() -> int:
                 font_cache[font_spec] = resolve_font(font_spec)
             font_bytes, font_fmt = font_cache[font_spec]
 
-        html_doc = build_html(
+        html_doc, fit_params = build_html(
             template, entry, defaults, palette,
             src_bytes, src_mime, wordmark_bytes, wordmark_mime, font_bytes, font_fmt,
         )
-        hash_input = f"v={RENDER_VERSION}|ac={auto_center}|{html_doc}"
+        hash_input = f"v={RENDER_VERSION}|af={auto_fit}|{json.dumps(fit_params, sort_keys=True)}|{html_doc}"
         digest = hashlib.sha256(hash_input.encode("utf-8")).hexdigest()
         new_manifest[name] = digest
 
@@ -441,7 +507,7 @@ def main() -> int:
         if args.force or old_manifest.get(name) != digest or not out_path.exists():
             w = int(entry.get("width", defaults.get("width", 1280)))
             h = int(entry.get("height", defaults.get("height", 720)))
-            to_render.append((name, html_doc, w, h, auto_center, mode, layout))
+            to_render.append((name, html_doc, w, h, auto_fit, fit_params))
         else:
             print(f"[skip] {name}.png (unchanged)")
 
@@ -449,25 +515,22 @@ def main() -> int:
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page(device_scale_factor=1)
-            for name, html_doc, w, h, auto_center, mode, layout in to_render:
+            for name, html_doc, w, h, auto_fit, fit_params in to_render:
                 page.set_viewport_size({"width": w, "height": h})
                 page.set_content(html_doc, wait_until="load")
                 page.evaluate("() => document.fonts.ready")
-                shift_note = ""
-                if auto_center:
-                    multi = mode in ("icon_with_label", "brand_lockup")
-                    axis_x = not (multi and layout == "horizontal")
-                    axis_y = not (multi and layout == "stacked")
-                    shifts = page.evaluate(AUTO_CENTER_JS, [axis_x, axis_y])
-                    if shifts:
-                        shift_note = f" [auto-center {shifts}]"
+                fit_note = ""
+                if auto_fit:
+                    res = page.evaluate(AUTO_FIT_JS, fit_params)
+                    if res:
+                        fit_note = f" [stage {res.get('stageW')}x{res.get('stageH')}]"
                 raw_path = OUT_DIR / f".{name}.tmp.png"
                 final_path = OUT_DIR / f"{name}.png"
                 page.screenshot(path=str(raw_path), type="png", omit_background=False)
                 with Image.open(raw_path) as im:
                     im.convert("RGB").save(final_path, format="PNG", optimize=True)
                 raw_path.unlink(missing_ok=True)
-                print(f"[built] {name}.png ({final_path.stat().st_size // 1024} KB){shift_note}")
+                print(f"[built] {name}.png ({final_path.stat().st_size // 1024} KB){fit_note}")
             browser.close()
 
     MANIFEST_PATH.write_text(json.dumps(new_manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
