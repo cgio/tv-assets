@@ -228,6 +228,26 @@
       "scale": 1.0,
       "offset_x": 0,
       "offset_y": 0
+    },
+    {
+      "output": "shield_slate",
+      "mode": "icon_only",
+      "source": "fluent:Shield",
+      "bg": "dark_slate",
+      "icon_shadow": true,
+      "scale": 1.0,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    {
+      "output": "play_orange",
+      "mode": "icon_only",
+      "source": "fluent:Play button",
+      "bg": "dark_orange",
+      "icon_shadow": true,
+      "scale": 0.96,
+      "offset_x": 0,
+      "offset_y": 0
     }
   ]
 }
